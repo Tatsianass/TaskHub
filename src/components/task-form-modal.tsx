@@ -1,34 +1,49 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  LayoutAnimation,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BottomSheetModal } from '@/components/bottom-sheet-modal';
-import { CustomDatePill } from '@/components/custom-date-pill';
-import { MicIcon, TrashIcon } from '@/components/header-icons';
-import { OptionPill } from '@/components/option-pill';
-import { PrimaryButton } from '@/components/primary-button';
-import { RemindersSection } from '@/components/reminders-section';
-import { TextField } from '@/components/text-field';
-import { ThemedText } from '@/components/themed-text';
-import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from '@/constants/limits';
-import { MAX_ACTIVE_TASKS_PER_QUADRANT } from '@/constants/quadrants';
-import { TAGS } from '@/constants/tags';
-import { Spacing } from '@/constants/theme';
-import { useEscalationSettings } from '@/context/escalation-context';
-import { useNotificationsSettings } from '@/context/notifications-context';
-import { useLocale } from '@/context/locale-context';
-import { useToday } from '@/context/today-context';
-import { useTheme } from '@/hooks/use-theme';
-import { usePro } from '@/context/pro-context';
-import { useVoiceInput } from '@/hooks/use-voice-input';
-import { hexToRgba } from '@/utils/colors';
-import { addDaysISO, dayDiffFromToday, todayISODate } from '@/utils/dates';
-import { computeQuadrant, effectiveQuadrantId, isImportantQuadrant, isUrgentDate } from '@/utils/priority';
-import { taskOffsets } from '@/utils/reminders';
-import { parseSmartDate, parseSpokenTask, suggestImportance } from '@/utils/smart-task';
-import type { TaskDraft } from '@/hooks/use-tasks';
-import { REPEAT_RULES } from '@/utils/recurrence';
-import type { QuadrantId, RepeatRule, TagId, Task } from '@/types/task';
+import { BottomSheetModal } from "@/components/bottom-sheet-modal";
+import { CustomDatePill } from "@/components/custom-date-pill";
+import { MicIcon, TrashIcon } from "@/components/header-icons";
+import { OptionPill } from "@/components/option-pill";
+import { PrimaryButton } from "@/components/primary-button";
+import { RemindersSection } from "@/components/reminders-section";
+import { TextField } from "@/components/text-field";
+import { ThemedText } from "@/components/themed-text";
+import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from "@/constants/limits";
+import { MAX_ACTIVE_TASKS_PER_QUADRANT } from "@/constants/quadrants";
+import { TAGS } from "@/constants/tags";
+import { Spacing } from "@/constants/theme";
+import { useEscalationSettings } from "@/context/escalation-context";
+import { useNotificationsSettings } from "@/context/notifications-context";
+import { useLocale } from "@/context/locale-context";
+import { useToday } from "@/context/today-context";
+import { useTheme } from "@/hooks/use-theme";
+import { usePro } from "@/context/pro-context";
+import { useVoiceInput } from "@/hooks/use-voice-input";
+import { hexToRgba } from "@/utils/colors";
+import { addDaysISO, dayDiffFromToday, todayISODate } from "@/utils/dates";
+import {
+  computeQuadrant,
+  effectiveQuadrantId,
+  isImportantQuadrant,
+  isUrgentDate,
+} from "@/utils/priority";
+import { taskOffsets } from "@/utils/reminders";
+import {
+  parseSmartDate,
+  parseSpokenTask,
+  suggestImportance,
+} from "@/utils/smart-task";
+import type { TaskDraft } from "@/hooks/use-tasks";
+import { REPEAT_RULES } from "@/utils/recurrence";
+import type { QuadrantId, RepeatRule, TagId, Task } from "@/types/task";
 
 type Props = {
   visible: boolean;
@@ -45,33 +60,34 @@ type Props = {
   onToggleTask: (id: string) => void;
 };
 
-type WhenOption = 'none' | 'today' | 'tomorrow' | 'week' | 'custom';
+type WhenOption = "none" | "today" | "tomorrow" | "week" | "custom";
 
 function dateForWhen(when: WhenOption): string | null {
   const today = todayISODate();
-  if (when === 'today') return today;
-  if (when === 'tomorrow') return addDaysISO(today, 1);
-  if (when === 'week') return addDaysISO(today, 7);
+  if (when === "today") return today;
+  if (when === "tomorrow") return addDaysISO(today, 1);
+  if (when === "week") return addDaysISO(today, 7);
   return null;
 }
 
 /** Buckets a stored date back into one of the quick-pick pills, for highlighting. */
 function inferWhenOption(dueDate: string | null): WhenOption {
-  if (!dueDate) return 'none';
+  if (!dueDate) return "none";
   const diff = dayDiffFromToday(dueDate);
-  if (diff === 0) return 'today';
-  if (diff === 1) return 'tomorrow';
+  if (diff === 0) return "today";
+  if (diff === 1) return "tomorrow";
   // Only the exact date the pill sets; any other day shows up as a custom date, so it's visible.
-  if (diff === 7) return 'week';
-  return 'custom';
+  if (diff === 7) return "week";
+  return "custom";
 }
 
-const WHEN_OPTIONS: { id: Exclude<WhenOption, 'custom'>; labelKey: string }[] = [
-  { id: 'today', labelKey: 'taskForm.when.today' },
-  { id: 'tomorrow', labelKey: 'taskForm.when.tomorrow' },
-  { id: 'week', labelKey: 'taskForm.when.week' },
-  { id: 'none', labelKey: 'calendar.noDate' },
-];
+const WHEN_OPTIONS: { id: Exclude<WhenOption, "custom">; labelKey: string }[] =
+  [
+    { id: "today", labelKey: "taskForm.when.today" },
+    { id: "tomorrow", labelKey: "taskForm.when.tomorrow" },
+    { id: "week", labelKey: "taskForm.when.week" },
+    { id: "none", labelKey: "calendar.noDate" },
+  ];
 
 /**
  * Bottom-sheet form for creating or editing a task. The form body is remounted on every opening
@@ -99,26 +115,41 @@ export function TaskFormModal(props: Props) {
           <Pressable
             onPress={onClose}
             hitSlop={8}
-            style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
+            style={[
+              styles.iconButton,
+              {
+                borderColor: theme.glassBorder,
+                backgroundColor: theme.glassBg,
+              },
+            ]}
+          >
             <ThemedText style={styles.closeIcon}>✕</ThemedText>
           </Pressable>
           <ThemedText type="smallBold" style={styles.headerTitle}>
-            {initialTask ? t('taskForm.editTitle') : t('taskForm.addTitle')}
+            {initialTask ? t("taskForm.editTitle") : t("taskForm.addTitle")}
           </ThemedText>
           {onDelete ? (
             <Pressable
               onPress={onDelete}
               hitSlop={8}
               testID="task-form-delete"
-              style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
+              style={[
+                styles.iconButton,
+                {
+                  borderColor: theme.glassBorder,
+                  backgroundColor: theme.glassBg,
+                },
+              ]}
+            >
               <TrashIcon color={theme.danger} size={18} />
             </Pressable>
           ) : (
             <View style={styles.iconSpacer} />
           )}
         </View>
-      }>
-      <TaskFormBody key={`${session}:${initialTask?.id ?? 'new'}`} {...props} />
+      }
+    >
+      <TaskFormBody key={`${session}:${initialTask?.id ?? "new"}`} {...props} />
     </BottomSheetModal>
   );
 }
@@ -138,12 +169,16 @@ function TaskFormBody({
   const { escalationDays } = useEscalationSettings();
   const { askForPermission } = useNotificationsSettings();
   const today = useToday();
-  const [title, setTitle] = useState(initialTask?.title ?? '');
-  const [description, setDescription] = useState(initialTask?.description ?? '');
+  const [title, setTitle] = useState(initialTask?.title ?? "");
+  const [description, setDescription] = useState(
+    initialTask?.description ?? "",
+  );
   // The date picked via the pills/calendar/voice. While creating, a date typed into the title
   // ("buy milk tomorrow") takes precedence until the user picks one themselves.
   const [chosenDate, setChosenDate] = useState<string | null>(
-    initialTask ? initialTask.dueDate : (defaultDueDate ?? dateForWhen('today')),
+    initialTask
+      ? initialTask.dueDate
+      : (defaultDueDate ?? dateForWhen("today")),
   );
   const [dueDateManual, setDueDateManual] = useState(false);
   const [importantChoice, setImportantChoice] = useState(
@@ -152,12 +187,20 @@ function TaskFormBody({
   const [importantTouched, setImportantTouched] = useState(!!initialTask);
   const [tag, setTag] = useState<TagId | null>(initialTask?.tag ?? null);
   // A new task starts as all-day with one alert on the day; switching it off leaves no reminder.
-  const [remindOffsets, setRemindOffsets] = useState<number[]>(initialTask ? taskOffsets(initialTask) : [0]);
-  const [remindTime, setRemindTime] = useState<string | null>(initialTask?.remindTime ?? null);
-  const [repeat, setRepeat] = useState<RepeatRule | null>(initialTask?.repeat ?? null);
+  const [remindOffsets, setRemindOffsets] = useState<number[]>(
+    initialTask ? taskOffsets(initialTask) : [0],
+  );
+  const [remindTime, setRemindTime] = useState<string | null>(
+    initialTask?.remindTime ?? null,
+  );
+  const [repeat, setRepeat] = useState<RepeatRule | null>(
+    initialTask?.repeat ?? null,
+  );
   const [forceAdd, setForceAdd] = useState(false);
+  // Extra details stay folded away while creating, so adding a task is just: type and tap Add.
+  const [expanded, setExpanded] = useState(!!initialTask);
   // What was already typed when dictation started; the phrase heard so far is appended to it.
-  const dictationBaseRef = useRef('');
+  const dictationBaseRef = useRef("");
   const voice = useVoiceInput({
     onTranscript: (text, isFinal) => {
       const base = dictationBaseRef.current;
@@ -185,14 +228,14 @@ function TaskFormBody({
     if (!visible) {
       abortListening();
     } else if (autoListen && !initialTask) {
-      dictationBaseRef.current = '';
+      dictationBaseRef.current = "";
       startListening();
     }
   }, [visible, autoListen, initialTask, startListening, abortListening]);
 
   const handleMicPress = () => {
     if (!isPro) {
-      openPaywall('voice');
+      openPaywall("voice");
       return;
     }
     if (voice.listening) {
@@ -206,11 +249,17 @@ function TaskFormBody({
   // Smart date + importance suggestions from the title text — only while creating a new task.
   const trimmedTitle = title.trim();
   const autoDate = useMemo(
-    () => (initialTask || dueDateManual || !trimmedTitle ? null : parseSmartDate(trimmedTitle, locale)),
+    () =>
+      initialTask || dueDateManual || !trimmedTitle
+        ? null
+        : parseSmartDate(trimmedTitle, locale),
     [initialTask, dueDateManual, trimmedTitle, locale],
   );
   const suggestedImportance = useMemo(
-    () => (initialTask || importantTouched || !trimmedTitle ? null : suggestImportance(trimmedTitle, locale)),
+    () =>
+      initialTask || importantTouched || !trimmedTitle
+        ? null
+        : suggestImportance(trimmedTitle, locale),
     [initialTask, importantTouched, trimmedTitle, locale],
   );
   const dueDate = autoDate ?? chosenDate;
@@ -222,20 +271,42 @@ function TaskFormBody({
   const quadrantId = computeQuadrant(isImportant, urgent);
 
   const activeTasksInQuadrant = tasks.filter(
-    (task) => effectiveQuadrantId(task, escalationDays, today) === quadrantId && !task.done && task.id !== initialTask?.id,
+    (task) =>
+      effectiveQuadrantId(task, escalationDays, today) === quadrantId &&
+      !task.done &&
+      task.id !== initialTask?.id,
   );
   // A task already sitting in this quadrant isn't being "added" to it, so the cap doesn't apply on edit.
   const alreadyInQuadrant =
-    !!initialTask && !initialTask.done && effectiveQuadrantId(initialTask, escalationDays, today) === quadrantId;
-  const isOverLimit = !alreadyInQuadrant && activeTasksInQuadrant.length >= MAX_ACTIVE_TASKS_PER_QUADRANT;
+    !!initialTask &&
+    !initialTask.done &&
+    effectiveQuadrantId(initialTask, escalationDays, today) === quadrantId;
+  const isOverLimit =
+    !alreadyInQuadrant &&
+    activeTasksInQuadrant.length >= MAX_ACTIVE_TASKS_PER_QUADRANT;
   const canSave = !!title.trim() && (!isOverLimit || forceAdd);
 
   const handleSave = () => {
     if (!canSave) return;
-    onSave({ title, description, quadrantId, tag, dueDate, remindOffsets, remindTime, repeat: dueDate ? repeat : null });
+    onSave({
+      title,
+      description,
+      quadrantId,
+      tag,
+      dueDate,
+      remindOffsets,
+      remindTime,
+      repeat: dueDate ? repeat : null,
+    });
     // The first reminder is what makes notifications worth allowing. Wait for the sheet to close:
     // iOS won't show an alert on top of a dismissing modal.
-    if (dueDate && remindOffsets.length > 0) setTimeout(() => void askForPermission().catch(() => {}), 600);
+    if (dueDate && remindOffsets.length > 0)
+      setTimeout(() => void askForPermission().catch(() => {}), 600);
+  };
+
+  const toggleExpanded = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded((value) => !value);
   };
 
   const pickDate = (value: string | null) => {
@@ -251,192 +322,318 @@ function TaskFormBody({
 
   const dateHint =
     dueDateAuto && dueDate
-      ? t('taskForm.autoDateHint', {
-          date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(new Date(`${dueDate}T00:00:00`)),
+      ? t("taskForm.autoDateHint", {
+          date: new Intl.DateTimeFormat(locale, {
+            day: "numeric",
+            month: "long",
+          }).format(new Date(`${dueDate}T00:00:00`)),
         })
       : null;
 
   const customDateLabel =
-    whenOption === 'custom' && dueDate
-      ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${dueDate}T00:00:00`))
-      : t('taskForm.when.custom');
+    whenOption === "custom" && dueDate
+      ? new Intl.DateTimeFormat(locale, {
+          day: "numeric",
+          month: "short",
+        }).format(new Date(`${dueDate}T00:00:00`))
+      : t("taskForm.when.custom");
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.safeArea}>
+    <SafeAreaView edges={["bottom"]} style={styles.safeArea}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.form}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive">
+        keyboardDismissMode="interactive"
+      >
         <TextField
           value={title}
           onChangeText={setTitle}
           maxLength={MAX_TITLE_LENGTH}
-          placeholder={voice.listening ? t('voice.listening') : t('taskForm.titlePlaceholder')}
+          placeholder={
+            voice.listening
+              ? t("voice.listening")
+              : t("taskForm.titlePlaceholder")
+          }
           autoFocus={!autoListen}
           accessory={
             <Pressable
               onPress={handleMicPress}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={voice.listening ? t('voice.stop') : t('voice.start')}
+              accessibilityLabel={
+                voice.listening ? t("voice.stop") : t("voice.start")
+              }
               style={[
                 styles.micButton,
                 voice.listening
-                  ? { backgroundColor: theme.primary, borderColor: theme.primary }
-                  : { backgroundColor: theme.glassBg, borderColor: theme.glassBorder },
-              ]}>
-              <MicIcon color={voice.listening ? theme.background : theme.primary} size={18} />
+                  ? {
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
+                    }
+                  : {
+                      backgroundColor: theme.glassBg,
+                      borderColor: theme.glassBorder,
+                    },
+              ]}
+            >
+              <MicIcon
+                color={voice.listening ? theme.background : theme.primary}
+                size={18}
+              />
             </Pressable>
           }
         />
         {!!voice.error && (
-          <ThemedText type="small" style={[styles.hint, { color: theme.danger }]}>
-            {t(voice.error === 'denied' ? 'voice.denied' : 'voice.error')}
+          <ThemedText
+            type="small"
+            style={[styles.hint, { color: theme.danger }]}
+          >
+            {t(voice.error === "denied" ? "voice.denied" : "voice.error")}
           </ThemedText>
         )}
-        <TextField
-          label={t('taskForm.descriptionLabel')}
-          value={description}
-          onChangeText={setDescription}
-          maxLength={MAX_DESCRIPTION_LENGTH}
-        />
-
-        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          {t('taskForm.whenLabel')}
-        </ThemedText>
-        <View style={styles.pillRow}>
-          {WHEN_OPTIONS.map((option) => (
-            <OptionPill
-              key={option.id}
-              label={t(option.labelKey)}
-              active={whenOption === option.id}
-              onPress={() => pickDate(dateForWhen(option.id))}
-              style={styles.pill}
-            />
-          ))}
-          <CustomDatePill
-            active={whenOption === 'custom'}
-            label={customDateLabel}
-            icon="📅"
-            value={whenOption === 'custom' ? dueDate : null}
-            onChange={pickDate}
-          />
-        </View>
-        {!!dateHint && (
+        {!expanded && !!dateHint && (
           <ThemedText type="small" themeColor="primary" style={styles.hint}>
             {dateHint}
           </ThemedText>
         )}
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          {t('taskForm.repeatLabel')}
-        </ThemedText>
-        <View style={[styles.pillRow, !dueDate && styles.disabled]} testID="repeat-options">
-          {[null, ...REPEAT_RULES].map((rule) => (
-            <OptionPill
-              key={rule ?? 'none'}
-              label={t(`repeat.${rule ?? 'none'}`)}
-              active={(dueDate ? repeat : null) === rule}
-              disabled={!dueDate}
-              onPress={() => setRepeat(rule)}
-              testID={`repeat-${rule ?? 'none'}`}
-              style={styles.pill}
-            />
-          ))}
-        </View>
-        {!dueDate && (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-            {t('taskForm.repeatNeedsDate')}
+        <Pressable
+          onPress={toggleExpanded}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          testID="task-form-more"
+          style={styles.moreToggle}
+        >
+          <ThemedText type="smallBold" themeColor="primary">
+            {expanded ? t("taskForm.less") : t("taskForm.more")}
           </ThemedText>
-        )}
+          <ThemedText type="smallBold" themeColor="primary">
+            {expanded ? "▴" : "▾"}
+          </ThemedText>
+        </Pressable>
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          {t('taskForm.importanceLabel')}
-        </ThemedText>
-        <View style={[styles.segmented, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
-          {[
-            { important: false, labelKey: 'taskForm.importanceLow' },
-            { important: true, labelKey: 'taskForm.importanceHigh' },
-          ].map(({ important, labelKey }) => {
-            const selected = isImportant === important;
-            return (
-              <Pressable key={labelKey} style={styles.segmentWrapper} onPress={() => pickImportance(important)}>
-                <View style={[styles.segment, selected && { backgroundColor: theme.backgroundSelected }]}>
-                  <ThemedText type="smallBold" themeColor={selected ? 'text' : 'textSecondary'}>
-                    {t(labelKey)}
+        {expanded && (
+          <>
+            <TextField
+              label={t("taskForm.descriptionLabel")}
+              value={description}
+              onChangeText={setDescription}
+              maxLength={MAX_DESCRIPTION_LENGTH}
+            />
+
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.sectionLabel}
+            >
+              {t("taskForm.whenLabel")}
+            </ThemedText>
+            <View style={styles.pillRow}>
+              {WHEN_OPTIONS.map((option) => (
+                <OptionPill
+                  key={option.id}
+                  label={t(option.labelKey)}
+                  active={whenOption === option.id}
+                  onPress={() => pickDate(dateForWhen(option.id))}
+                  style={styles.pill}
+                />
+              ))}
+              <CustomDatePill
+                active={whenOption === "custom"}
+                label={customDateLabel}
+                icon="📅"
+                value={whenOption === "custom" ? dueDate : null}
+                onChange={pickDate}
+              />
+            </View>
+            {!!dateHint && (
+              <ThemedText type="small" themeColor="primary" style={styles.hint}>
+                {dateHint}
+              </ThemedText>
+            )}
+
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.sectionLabel}
+            >
+              {t("taskForm.repeatLabel")}
+            </ThemedText>
+            <View
+              style={[styles.pillRow, !dueDate && styles.disabled]}
+              testID="repeat-options"
+            >
+              {[null, ...REPEAT_RULES].map((rule) => (
+                <OptionPill
+                  key={rule ?? "none"}
+                  label={t(`repeat.${rule ?? "none"}`)}
+                  active={(dueDate ? repeat : null) === rule}
+                  disabled={!dueDate}
+                  onPress={() => setRepeat(rule)}
+                  testID={`repeat-${rule ?? "none"}`}
+                  style={styles.pill}
+                />
+              ))}
+            </View>
+            {!dueDate && (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={styles.hint}
+              >
+                {t("taskForm.repeatNeedsDate")}
+              </ThemedText>
+            )}
+
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.sectionLabel}
+            >
+              {t("taskForm.importanceLabel")}
+            </ThemedText>
+            <View
+              style={[
+                styles.segmented,
+                {
+                  borderColor: theme.glassBorder,
+                  backgroundColor: theme.glassBg,
+                },
+              ]}
+            >
+              {[
+                { important: false, labelKey: "taskForm.importanceLow" },
+                { important: true, labelKey: "taskForm.importanceHigh" },
+              ].map(({ important, labelKey }) => {
+                const selected = isImportant === important;
+                return (
+                  <Pressable
+                    key={labelKey}
+                    style={styles.segmentWrapper}
+                    onPress={() => pickImportance(important)}
+                  >
+                    <View
+                      style={[
+                        styles.segment,
+                        selected && {
+                          backgroundColor: theme.backgroundSelected,
+                        },
+                      ]}
+                    >
+                      <ThemedText
+                        type="smallBold"
+                        themeColor={selected ? "text" : "textSecondary"}
+                      >
+                        {t(labelKey)}
+                      </ThemedText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.hint}
+            >
+              {t("taskForm.importanceHint")}
+            </ThemedText>
+
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.sectionLabel}
+            >
+              {t("taskForm.tagLabel")}
+            </ThemedText>
+            <View style={styles.categoryRow}>
+              {TAGS.map((tagOption) => (
+                <OptionPill
+                  key={tagOption.id}
+                  active={tag === tagOption.id}
+                  onPress={() => setTag(tagOption.id)}
+                  label={t(tagOption.labelKey)}
+                  style={styles.pill}
+                  wrapperStyle={styles.categoryItem}
+                >
+                  <ThemedText style={styles.pillIcon}>
+                    {tagOption.icon}
                   </ThemedText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-          {t('taskForm.importanceHint')}
-        </ThemedText>
+                </OptionPill>
+              ))}
+              <OptionPill
+                active={tag === null}
+                onPress={() => setTag(null)}
+                label={t("tag.none")}
+                style={styles.pill}
+                wrapperStyle={styles.categoryItem}
+              />
+            </View>
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          {t('taskForm.tagLabel')}
-        </ThemedText>
-        <View style={styles.categoryRow}>
-          {TAGS.map((tagOption) => (
-            <OptionPill
-              key={tagOption.id}
-              active={tag === tagOption.id}
-              onPress={() => setTag(tagOption.id)}
-              label={t(tagOption.labelKey)}
-              style={styles.pill}
-              wrapperStyle={styles.categoryItem}>
-              <ThemedText style={styles.pillIcon}>{tagOption.icon}</ThemedText>
-            </OptionPill>
-          ))}
-          <OptionPill
-            active={tag === null}
-            onPress={() => setTag(null)}
-            label={t('tag.none')}
-            style={styles.pill}
-            wrapperStyle={styles.categoryItem}
-          />
-        </View>
+            <View
+              style={[styles.divider, { backgroundColor: theme.glassBorder }]}
+            />
 
-        <View style={[styles.divider, { backgroundColor: theme.glassBorder }]} />
-
-        <RemindersSection
-          offsets={remindOffsets}
-          onOffsetsChange={setRemindOffsets}
-          time={remindTime}
-          onTimeChange={setRemindTime}
-          dueDate={dueDate}
-        />
+            <RemindersSection
+              offsets={remindOffsets}
+              onOffsetsChange={setRemindOffsets}
+              time={remindTime}
+              onTimeChange={setRemindTime}
+              dueDate={dueDate}
+            />
+          </>
+        )}
 
         {isOverLimit && !forceAdd && (
           <View
             style={[
               styles.swapPanel,
-              { backgroundColor: hexToRgba(theme.danger, 0.12), borderColor: hexToRgba(theme.danger, 0.3) },
-            ]}>
-            <ThemedText type="smallBold">{t('taskForm.swapTitle', { count: activeTasksInQuadrant.length })}</ThemedText>
+              {
+                backgroundColor: hexToRgba(theme.danger, 0.12),
+                borderColor: hexToRgba(theme.danger, 0.3),
+              },
+            ]}
+          >
+            <ThemedText type="smallBold">
+              {t("taskForm.swapTitle", { count: activeTasksInQuadrant.length })}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {t('taskForm.swapSubtitle')}
+              {t("taskForm.swapSubtitle")}
             </ThemedText>
             {activeTasksInQuadrant.map((task) => (
-              <Pressable key={task.id} style={styles.swapRow} onPress={() => onToggleTask(task.id)}>
-                <View style={[styles.swapCheckbox, { borderColor: theme.border }]} />
-                <ThemedText type="small" numberOfLines={1} style={styles.swapRowText}>
+              <Pressable
+                key={task.id}
+                style={styles.swapRow}
+                onPress={() => onToggleTask(task.id)}
+              >
+                <View
+                  style={[styles.swapCheckbox, { borderColor: theme.border }]}
+                />
+                <ThemedText
+                  type="small"
+                  numberOfLines={1}
+                  style={styles.swapRowText}
+                >
                   {task.title}
                 </ThemedText>
               </Pressable>
             ))}
-            <Pressable onPress={() => setForceAdd(true)} hitSlop={8} style={styles.swapForce}>
+            <Pressable
+              onPress={() => setForceAdd(true)}
+              hitSlop={8}
+              style={styles.swapForce}
+            >
               <ThemedText type="small" themeColor="primary">
-                {t('taskForm.swapForceAdd')}
+                {t("taskForm.swapForceAdd")}
               </ThemedText>
             </Pressable>
           </View>
         )}
 
         <PrimaryButton
-          title={initialTask ? t('taskForm.save') : t('taskForm.addButton')}
+          title={initialTask ? t("taskForm.save") : t("taskForm.addButton")}
           onPress={handleSave}
           disabled={!canSave}
         />
@@ -453,22 +650,22 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     padding: Spacing.three,
   },
   headerTitle: {
     flex: 1,
-    textAlign: 'center',
+    textAlign: "center",
   },
   iconButton: {
     width: 34,
     height: 34,
     borderRadius: 11,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   iconSpacer: {
     width: 34,
@@ -479,8 +676,8 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   closeIcon: {
     fontSize: 15,
@@ -493,6 +690,12 @@ const styles = StyleSheet.create({
   hint: {
     marginTop: -Spacing.two,
   },
+  moreToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: Spacing.one,
+  },
   disabled: {
     opacity: 0.4,
   },
@@ -500,14 +703,14 @@ const styles = StyleSheet.create({
     marginTop: Spacing.one,
   },
   pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.two,
   },
   pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 6,
     height: 40,
     paddingHorizontal: Spacing.three,
@@ -518,14 +721,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   categoryRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: Spacing.two,
   },
   categoryItem: {
     flex: 1,
   },
   segmented: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: Spacing.one,
     padding: Spacing.one,
     borderRadius: Spacing.two,
@@ -535,7 +738,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   segment: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
   },
@@ -549,8 +752,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   swapRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.two,
   },
   swapCheckbox: {
@@ -563,7 +766,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   swapForce: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginTop: Spacing.one,
   },
 });
