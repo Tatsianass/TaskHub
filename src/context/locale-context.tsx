@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { pluralCategory } from '@/i18n/plural';
@@ -12,10 +13,18 @@ type LocaleContextValue = {
   t: (key: string, vars?: Record<string, string | number>) => string;
 };
 
+/** First of the user's preferred system languages that the app is translated into. */
+function detectSystemLocale(): Locale {
+  for (const { languageCode } of getLocales()) {
+    if (languageCode && languageCode in translations) return languageCode as Locale;
+  }
+  return 'en';
+}
+
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
+  const [locale, setLocaleState] = useState<Locale>(detectSystemLocale);
 
   useEffect(() => {
     AsyncStorage.getItem(LOCALE_KEY).then((saved) => {
