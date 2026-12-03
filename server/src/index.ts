@@ -51,6 +51,7 @@ const server = createApp(db, {
   corsOrigins: config.corsOrigins,
   trustProxy: config.trustProxy,
   appleAudiences: config.appleAudiences,
+  freeAccessEmails: config.freeAccessEmails,
   appleRevoker: config.appleRevoke ? createAppleRevoker(config.appleRevoke) : null,
 }).listen(
   config.port,

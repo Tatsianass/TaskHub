@@ -40,7 +40,7 @@ describe('POST /auth/register', () => {
     const email = uniqueEmail();
     const { token, user } = await register(email);
     assert.match(token, /^[A-Za-z0-9_-]{43}$/);
-    assert.deepEqual(Object.keys(user).sort(), ['email', 'id']);
+    assert.deepEqual(Object.keys(user).sort(), ['email', 'free', 'id']);
     assert.equal(user.email, email);
 
     const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [user.id]);
@@ -355,5 +355,29 @@ describe('DELETE /auth/account', () => {
   test('without a token -> 401 UNAUTHORIZED', async () => {
     const res = await app.request('DELETE', '/auth/account');
     assert.equal(res.status, 401);
+  });
+});
+
+describe('free access whitelist', () => {
+  test('whitelisted emails are marked free on register, login and /auth/me; others are not', async () => {
+    const freeApp = await startApp(db, { freeAccessEmails: ['friend@example.com'] });
+    try {
+      const body = { email: ' Friend@Example.com ', password: PASSWORD };
+      const registered = await freeApp.request('POST', '/auth/register', { body });
+      assert.equal(registered.body.user.free, true);
+
+      const login = await freeApp.request('POST', '/auth/login', { body });
+      assert.equal(login.body.user.free, true);
+
+      const me = await freeApp.request('GET', '/auth/me', { token: login.body.token });
+      assert.equal(me.body.user.free, true);
+
+      const other = await freeApp.request('POST', '/auth/register', {
+        body: { email: 'stranger@example.com', password: PASSWORD },
+      });
+      assert.equal(other.body.user.free, false);
+    } finally {
+      await freeApp.close();
+    }
   });
 });

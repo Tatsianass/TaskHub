@@ -24,7 +24,12 @@ describe('config', () => {
       trustProxy: 0,
       appleAudiences: ['com.tatsianas.todomobile'],
       appleRevoke: null,
+      freeAccessEmails: [],
     });
+  });
+
+  test('FREE_ACCESS_EMAILS is a lowercase, trimmed list', () => {
+    assert.deepEqual(loadConfig({ DATABASE_URL: DB, FREE_ACCESS_EMAILS: ' A@b.co , c@d.io ,' }).freeAccessEmails, ['a@b.co', 'c@d.io']);
   });
 
   test('blank values fall back to defaults', () => {

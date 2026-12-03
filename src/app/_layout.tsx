@@ -22,7 +22,7 @@ function Navigation() {
   const theme = useTheme();
   const { user, isLoading, isLocal } = useAuth();
   const { seen: onboardingSeen } = useOnboarding();
-  const { identify } = usePro();
+  const { identify, setWhitelisted } = usePro();
   useWidgetSync();
 
   // Purchases follow the account, not the device. Local mode has no accounts (one shared 'local' user), so it stays anonymous.
@@ -30,6 +30,12 @@ function Navigation() {
   useEffect(() => {
     identify(userId);
   }, [identify, userId]);
+
+  // Whitelisted accounts (set on the server) use Pro for free.
+  const whitelisted = !!user?.free;
+  useEffect(() => {
+    setWhitelisted(whitelisted);
+  }, [setWhitelisted, whitelisted]);
 
   // Keep the splash up until we know whether a saved session is still valid,
   // so a signed-in user never flashes the login screen, nor the intro slides when they've seen them.

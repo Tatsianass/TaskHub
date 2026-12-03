@@ -55,6 +55,8 @@ type ProContextValue = {
   ready: boolean;
   /** Ties purchases to the signed-in account (null on sign-out), so the subscription follows it across devices. */
   identify: (userId: string | null) => void;
+  /** The signed-in account is on the server's whitelist: Pro for free, no subscription needed. */
+  setWhitelisted: (whitelisted: boolean) => void;
   /** The store is connected (a key is set and the native module is there). */
   storeAvailable: boolean;
   packages: PurchasesPackage[];
@@ -82,6 +84,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const [packagesError, setPackagesError] = useState<string | null>(null);
   const [paywallFeature, setPaywallFeature] = useState<ProFeature | null>(null);
   const [devPro, setDevPro] = useState(false);
+  const [whitelisted, setWhitelisted] = useState(false);
 
   useEffect(() => {
     if (!purchases || !API_KEY) return;
@@ -167,7 +170,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const openPaywall = useCallback((feature: ProFeature = 'general') => setPaywallFeature(feature), []);
   const closePaywall = useCallback(() => setPaywallFeature(null), []);
 
-  const isPro = ALL_FEATURES_FREE || !!info?.entitlements.active[ENTITLEMENT] || devPro;
+  const isPro = ALL_FEATURES_FREE || whitelisted || !!info?.entitlements.active[ENTITLEMENT] || devPro;
   // Keyed on the timestamp, so the value only changes when the trial itself does.
   const trialEndsAt = trialOf(info?.entitlements.active[ENTITLEMENT])?.endsAt.getTime() ?? null;
   const trialWillRenew = info?.entitlements.active[ENTITLEMENT]?.willRenew ?? false;
@@ -184,6 +187,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
       trial,
       ready,
       identify,
+      setWhitelisted,
       storeAvailable: !!purchases,
       packages,
       packagesError,
@@ -195,7 +199,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
       restore,
       devToggle,
     }),
-    [isPro, trial, ready, identify, packages, packagesError, loadPackages, openPaywall, closePaywall, paywallFeature, purchase, restore, devToggle],
+    [isPro, trial, ready, identify, setWhitelisted, packages, packagesError, loadPackages, openPaywall, closePaywall, paywallFeature, purchase, restore, devToggle],
   );
 
   return (

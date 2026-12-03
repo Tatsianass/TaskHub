@@ -23,6 +23,8 @@ export type Config = {
   appleAudiences: string[];
   /** Key for revoking Apple sign-ins when an account is deleted; null disables the revocation. */
   appleRevoke: AppleCredentials | null;
+  /** Normalized emails that use the app for free (the whitelist): `FREE_ACCESS_EMAILS`, comma-separated. */
+  freeAccessEmails: string[];
 };
 
 export const DEFAULT_PORT = 4000;
@@ -49,6 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     appleAudiences,
     appleRevoke: parseAppleRevoke(env, appleAudiences[0]),
+    freeAccessEmails: parseList(env.FREE_ACCESS_EMAILS, []).map((email) => email.toLowerCase()),
   };
 }
 

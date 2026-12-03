@@ -67,8 +67,16 @@ export function authRouter(
   verifyApple: AppleVerifier,
   limits: AuthRateLimits = DEFAULT_AUTH_RATE_LIMITS,
   revokeApple: AppleRevoker | null = null,
+  freeAccessEmails: string[] = [],
 ) {
   const router = Router();
+  const freeAccess = new Set(freeAccessEmails.map(normalizeEmail));
+  /** The user as the app sees it: whitelisted emails are marked `free` and never see the paywall. */
+  const publicUser = (user: { id: string; email: string }) => ({
+    id: user.id,
+    email: user.email,
+    free: freeAccess.has(normalizeEmail(user.email)),
+  });
   const byIp = rateLimit({ max: limits.ipMax, windowMs: limits.windowMs, key: (req) => req.ip });
   // Logins are limited by their failures only: right passwords never count, so a shared IP (campus,
   // mobile carrier) isn't locked out by its users, and a stranger's wrong guesses from another IP
@@ -100,7 +108,7 @@ export function authRouter(
       throw error;
     }
     const { token } = await sessions.create(user.id);
-    res.status(201).json({ token, user });
+    res.status(201).json({ token, user: publicUser(user) });
   };
 
   const login: RequestHandler = async (req, res) => {
@@ -128,7 +136,7 @@ export function authRouter(
     pairFailures.clear(pair);
 
     const { token } = await sessions.create(found.id);
-    res.json({ token, user: { id: found.id, email: found.email } });
+    res.json({ token, user: publicUser(found) });
   };
 
   /** Largest identity token we will parse; real ones are about 1 KB. */
@@ -149,7 +157,7 @@ export function authRouter(
     const existing = await users.findByAppleSub(identity.sub);
     if (existing) {
       const { token } = await sessions.create(existing.id);
-      res.json({ token, user: existing });
+      res.json({ token, user: publicUser(existing) });
       return;
     }
 
@@ -171,13 +179,13 @@ export function authRouter(
       user = winner;
     }
     const { token } = await sessions.create(user.id);
-    res.status(201).json({ token, user });
+    res.status(201).json({ token, user: publicUser(user) });
   };
 
   const me: RequestHandler = async (req, res) => {
     const user = await users.findById(req.userId!);
     if (!user) throw new ApiError(401, 'UNAUTHORIZED');
-    res.json({ user });
+    res.json({ user: publicUser(user) });
   };
 
   const logout: RequestHandler = async (req, res) => {

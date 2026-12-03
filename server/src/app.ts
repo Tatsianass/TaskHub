@@ -26,6 +26,8 @@ export type AppOptions = {
   appleVerifier?: AppleVerifier;
   /** Revokes the Apple sign-in when an Apple account is deleted; null skips it (not configured). */
   appleRevoker?: AppleRevoker | null;
+  /** Emails (lowercase) whose accounts use the app for free; reported to the app as `user.free`. */
+  freeAccessEmails?: string[];
 };
 
 export function createApp(db: Db, options: AppOptions = {}) {
@@ -36,6 +38,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
     appleAudiences = [DEFAULT_APPLE_AUDIENCE],
     appleVerifier = createAppleVerifier({ audiences: appleAudiences }),
     appleRevoker = null,
+    freeAccessEmails = [],
   } = options;
   const app = express();
   const users = usersRepo(db);
@@ -67,7 +70,7 @@ export function createApp(db: Db, options: AppOptions = {}) {
     }
   });
 
-  app.use('/auth', authRouter(users, sessions, appleVerifier, authRateLimits, appleRevoker));
+  app.use('/auth', authRouter(users, sessions, appleVerifier, authRateLimits, appleRevoker, freeAccessEmails));
   app.use('/tasks', tasksRouter(tasks, sessions));
   app.use('/birthdays', birthdaysRouter(birthdays, sessions));
   app.use('/import', importRouter(db, sessions));

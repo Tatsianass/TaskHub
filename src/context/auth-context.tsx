@@ -15,7 +15,8 @@ const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type User = { id: string; email: string };
+/** `free`: on the server's whitelist, so Pro is unlocked without a subscription. */
+type User = { id: string; email: string; free?: boolean };
 type AuthResponse = { token: string; user: User };
 
 type AuthContextValue = {

@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // offline (the token alone can't say who it belongs to without asking the server).
 const KEY = 'cache:user:v1';
 
-export type CachedUser = { id: string; email: string };
+export type CachedUser = { id: string; email: string; free?: boolean };
 
 export async function readCachedUser(): Promise<CachedUser | null> {
   try {
@@ -12,7 +12,7 @@ export async function readCachedUser(): Promise<CachedUser | null> {
     if (!raw) return null;
     const user = JSON.parse(raw) as Partial<CachedUser> | null;
     return user && typeof user.id === 'string' && typeof user.email === 'string'
-      ? { id: user.id, email: user.email }
+      ? { id: user.id, email: user.email, free: user.free === true }
       : null;
   } catch {
     return null;
@@ -21,7 +21,7 @@ export async function readCachedUser(): Promise<CachedUser | null> {
 
 export async function writeCachedUser(user: CachedUser) {
   try {
-    await AsyncStorage.setItem(KEY, JSON.stringify({ id: user.id, email: user.email }));
+    await AsyncStorage.setItem(KEY, JSON.stringify({ id: user.id, email: user.email, free: user.free === true }));
   } catch {
     // Without it the next offline launch shows the login screen, as before.
   }
