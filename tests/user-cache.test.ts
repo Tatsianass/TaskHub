@@ -22,7 +22,7 @@ describe('user cache', () => {
   test('round-trips and clears', async () => {
     assert.equal(await cache.readCachedUser(), null);
     await cache.writeCachedUser({ id: 'u1', email: 'a@b.co' });
-    assert.deepEqual(await cache.readCachedUser(), { id: 'u1', email: 'a@b.co' });
+    assert.deepEqual(await cache.readCachedUser(), { id: 'u1', email: 'a@b.co', free: false });
     await cache.clearCachedUser();
     assert.equal(await cache.readCachedUser(), null);
   });
