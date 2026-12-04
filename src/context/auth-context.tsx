@@ -134,7 +134,11 @@ function ServerAuthProvider({ children }: { children: ReactNode }) {
     const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
     let identityToken: string | null;
     try {
-      ({ identityToken } = await AppleAuthentication.signInAsync({ nonce: hashedNonce }));
+      ({ identityToken } = await AppleAuthentication.signInAsync({
+        // Makes Apple's sheet offer "Share My Email" / "Hide My Email"; the choice comes back in the token.
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.EMAIL],
+        nonce: hashedNonce,
+      }));
     } catch (e) {
       if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') throw new Error('APPLE_CANCELED');
       throw new Error('APPLE_FAILED');

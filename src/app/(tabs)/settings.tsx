@@ -172,7 +172,11 @@ export default function SettingsScreen() {
                 {t('settings.account')}
               </ThemedText>
               <ThemedText type="smallBold">
-                {user.email.endsWith('@apple.invalid') ? t('settings.appleAccount') : user.email}
+                {user.email.endsWith('@apple.invalid')
+                  ? t('settings.appleAccount')
+                  : user.email.endsWith('@privaterelay.appleid.com')
+                    ? `${t('settings.appleHiddenEmail')}: ${user.email}`
+                    : user.email}
               </ThemedText>
             </GlassPanel>
           )}
