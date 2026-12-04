@@ -7,6 +7,7 @@ def test_completing_a_repeating_task_brings_back_the_next_one_and_undo_removes_i
     page = app
     page.get_by_test_id("add-task").click()
     page.get_by_placeholder("What needs to be done?").fill("Pay rent")
+    page.get_by_test_id("task-form-more").click()
     page.get_by_test_id("repeat-monthly").click()
     page.get_by_text("Add task", exact=True).click()
     expect_task(page, "Pay rent")
@@ -23,6 +24,7 @@ def test_completing_a_repeating_task_brings_back_the_next_one_and_undo_removes_i
 def test_repeat_is_disabled_until_the_task_has_a_date(app: Page):
     page = app
     page.get_by_test_id("add-task").click()
+    page.get_by_test_id("task-form-more").click()
     page.get_by_text("No date", exact=True).click()
     expect(page.get_by_text("Pick a date to repeat the task")).to_be_visible()
     page.get_by_placeholder("What needs to be done?").fill("Water plants")
