@@ -36,13 +36,17 @@ export function TaskRow({ task, accentColor, escalated, isNew, onToggle, onPress
         styles.row,
         isNew && { backgroundColor: hexToRgba(theme.primary, 0.14), borderColor: hexToRgba(theme.primary, 0.45) },
       ]}>
+      {/* 20pt circle with a 12pt slop on each side: a 44pt target, Apple's minimum. */}
       <Pressable
         onPress={onToggle}
-        hitSlop={8}
+        hitSlop={12}
         testID="task-checkbox"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.done }}
+        accessibilityLabel={task.title}
         style={[styles.checkbox, { borderColor: accentColor }, task.done && { backgroundColor: accentColor }]}
       />
-      <Pressable style={styles.body} onPress={onPress} hitSlop={4}>
+      <Pressable style={styles.body} onPress={onPress} hitSlop={4} accessibilityRole="button">
         <View style={styles.titleRow}>
           <ThemedText style={[styles.title, task.done && styles.done]} numberOfLines={1}>
             {task.title}

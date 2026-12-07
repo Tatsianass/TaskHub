@@ -46,7 +46,7 @@ export default function HomeScreen() {
   const { t } = useLocale();
   const { isPro, openPaywall } = usePro();
   const theme = useTheme();
-  const { tasks, isLoaded, addTask, updateTask, toggleTask, rescheduleTask, deleteTask, error, pendingWrites, clearError, refresh } = useTasksContext();
+  const { tasks, isLoaded, addTask, updateTask, toggleTask, rescheduleTask, deleteTask, restoreTask, error, pendingWrites, clearError, refresh } = useTasksContext();
   const { escalationDays } = useEscalationSettings();
   const today = useToday();
   const { refreshing, onRefresh } = usePullToRefresh(refresh);
@@ -61,6 +61,14 @@ export default function HomeScreen() {
   // Set when a new task landed in a quadrant other than the one being viewed.
   const [addedElsewhere, setAddedElsewhere] = useState<QuadrantId | null>(null);
   const dismissAddedToast = useCallback(() => setAddedElsewhere(null), []);
+  // The task just deleted, kept so it can be put back until the toast times out.
+  const [justDeleted, setJustDeleted] = useState<Task | null>(null);
+  const dismissDeletedToast = useCallback(() => setJustDeleted(null), []);
+  const removeTask = (task: Task) => {
+    deleteTask(task.id);
+    setJustCompletedId(null);
+    setJustDeleted(task);
+  };
   const isFocused = useIsFocused();
   const router = useRouter();
   const { add } = useLocalSearchParams<{ add?: string }>();
@@ -72,6 +80,7 @@ export default function HomeScreen() {
 
   const handleToggle = (task: Task) => {
     toggleTask(task.id);
+    setJustDeleted(null);
     setJustCompletedId(task.done ? null : task.id);
   };
   const dismissToast = useCallback(() => setJustCompletedId(null), []);
@@ -193,7 +202,7 @@ export default function HomeScreen() {
   };
 
   const handleDelete = () => {
-    if (editingTask) deleteTask(editingTask.id);
+    if (editingTask) removeTask(editingTask);
     setIsModalOpen(false);
   };
 
@@ -227,6 +236,8 @@ export default function HomeScreen() {
             onPress={openCreateModal}
             hitSlop={10}
             testID="add-task"
+            accessibilityRole="button"
+            accessibilityLabel={t('a11y.addTask')}
             style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
             <PlusIcon color={theme.text} />
           </Pressable>
@@ -240,7 +251,7 @@ export default function HomeScreen() {
             today={today}
             onDone={handleToggle}
             onMoveToToday={(task) => rescheduleTask(task.id, today)}
-            onDelete={(task) => deleteTask(task.id)}
+            onDelete={removeTask}
             onOpen={openEditModal}
           />
         )}
@@ -357,7 +368,7 @@ export default function HomeScreen() {
           </View>
         </GestureDetector>
 
-        {addedElsewhere && !justCompletedId && (
+        {addedElsewhere && !justCompletedId && !justDeleted && (
           <UndoToast
             message={t('home.addedElsewhere', {
               quadrant: t(QUADRANTS.find((q) => q.id === addedElsewhere)?.titleKey ?? ''),
@@ -371,7 +382,19 @@ export default function HomeScreen() {
           />
         )}
 
-        {justCompletedId && (
+        {justDeleted && (
+          <UndoToast
+            message={t('tasks.deleted')}
+            actionLabel={t('completed.undo')}
+            onAction={() => {
+              restoreTask(justDeleted);
+              dismissDeletedToast();
+            }}
+            onDismiss={dismissDeletedToast}
+          />
+        )}
+
+        {justCompletedId && !justDeleted && (
           <UndoToast
             message={t('completed.toast')}
             actionLabel={t('completed.undo')}

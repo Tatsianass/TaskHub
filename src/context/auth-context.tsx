@@ -7,7 +7,7 @@ import { LOCAL_MODE, LOCAL_USER } from '@/lib/config';
 import { api, ApiError, setAuthToken, setOnUnauthorized } from '@/lib/api';
 import { offerLegacyImport } from '@/lib/legacy-import';
 import { clearListCache } from '@/lib/list-cache';
-import { clearWriteQueues } from '@/lib/write-queue';
+import { clearWriteQueues, writeQueue } from '@/lib/write-queue';
 import { clearToken, getToken, setToken } from '@/lib/token-storage';
 import { clearCachedUser, readCachedUser, writeCachedUser } from '@/lib/user-cache';
 
@@ -49,16 +49,18 @@ function ServerAuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const clearSession = useCallback(async () => {
+  // `keepQueue`: the session expired rather than the user leaving. Changes not sent yet stay on the
+  // device (stored per user) and go out once the same account signs in again.
+  const clearSession = useCallback(async ({ keepQueue = false }: { keepQueue?: boolean } = {}) => {
     setAuthToken(null);
     setUser(null);
-    await Promise.all([clearToken(), clearListCache(), clearWriteQueues(), clearCachedUser()]);
+    await Promise.all([clearToken(), clearListCache(), keepQueue ? null : clearWriteQueues(), clearCachedUser()]);
   }, []);
 
   useEffect(() => {
     // Any request rejected for an invalid/expired session signs the user out.
     setOnUnauthorized(() => {
-      clearSession().catch(() => {});
+      clearSession({ keepQueue: true }).catch(() => {});
     });
     return () => setOnUnauthorized(null);
   }, [clearSession]);
@@ -76,7 +78,7 @@ function ServerAuthProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) {
             // The token is dead: forget it.
-            await clearSession();
+            await clearSession({ keepQueue: true });
           } else {
             // Server unreachable (or failing): open with the account this device last signed in
             // to, so the cached lists show offline. A dead token is caught by the first request
@@ -149,13 +151,15 @@ function ServerAuthProvider({ children }: { children: ReactNode }) {
   }, [startSession]);
 
   const logout = useCallback(async () => {
+    // Last chance to send changes made offline: signing out drops whatever is still waiting.
+    if (user) await writeQueue.flush(user.id).catch(() => {});
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch {
       // Server unreachable or session already gone: still sign out locally.
     }
     await clearSession();
-  }, [clearSession]);
+  }, [clearSession, user]);
 
   const deleteAccount = useCallback(async (password?: string) => {
     // Unlike logout, a failure must surface: the account still exists.

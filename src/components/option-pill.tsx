@@ -23,7 +23,13 @@ type Props = {
 export function OptionPill({ label, active, onPress, disabled, testID, children, style, wrapperStyle }: Props) {
   const theme = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} testID={testID} style={wrapperStyle}>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      style={wrapperStyle}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active, disabled }}>
       <View
         style={[
           styles.pill,

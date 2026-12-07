@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { AuroraBackground } from '@/components/aurora-background';
 import { GlassPanel } from '@/components/glass-panel';
 import { RestoreIcon, TrashIcon } from '@/components/header-icons';
 import { ThemedText } from '@/components/themed-text';
+import { UndoToast } from '@/components/undo-toast';
 import { QUADRANTS } from '@/constants/quadrants';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
@@ -47,9 +48,12 @@ export default function CompletedScreen() {
   const { t, locale } = useLocale();
   const theme = useTheme();
   const today = useToday();
-  const { tasks, toggleTask, deleteTask, clearCompleted } = useTasksContext();
+  const { tasks, toggleTask, deleteTask, restoreTask, clearCompleted } = useTasksContext();
   const [showAllEarlier, setShowAllEarlier] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  // The task just deleted with a swipe, kept so it can be put back until the toast times out.
+  const [justDeleted, setJustDeleted] = useState<Task | null>(null);
+  const dismissDeletedToast = useCallback(() => setJustDeleted(null), []);
 
   const completed = useMemo(
     () => tasks.filter((task) => task.done).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)),
@@ -144,7 +148,10 @@ export default function CompletedScreen() {
                           subtitle={describe(task)}
                           first={index === 0}
                           onRestore={() => toggleTask(task.id)}
-                          onDelete={() => deleteTask(task.id)}
+                          onDelete={() => {
+                            deleteTask(task.id);
+                            setJustDeleted(task);
+                          }}
                         />
                       ))}
                     </GlassPanel>
@@ -161,6 +168,18 @@ export default function CompletedScreen() {
                 );
               })}
             </ScrollView>
+          )}
+
+          {justDeleted && (
+            <UndoToast
+              message={t('tasks.deleted')}
+              actionLabel={t('completed.undo')}
+              onAction={() => {
+                restoreTask(justDeleted);
+                dismissDeletedToast();
+              }}
+              onDismiss={dismissDeletedToast}
+            />
           )}
         </View>
       </SafeAreaView>

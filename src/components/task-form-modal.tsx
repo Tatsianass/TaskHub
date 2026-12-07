@@ -118,6 +118,8 @@ export function TaskFormModal(props: Props) {
           <Pressable
             onPress={onClose}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t("a11y.close")}
             style={[
               styles.iconButton,
               {
@@ -136,6 +138,8 @@ export function TaskFormModal(props: Props) {
               onPress={onDelete}
               hitSlop={8}
               testID="task-form-delete"
+              accessibilityRole="button"
+              accessibilityLabel={t("a11y.deleteTask")}
               style={[
                 styles.iconButton,
                 {
@@ -460,6 +464,8 @@ function TaskFormBody({
                 key={labelKey}
                 style={styles.segmentWrapper}
                 onPress={() => pickImportance(important)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
               >
                 <View
                   style={[
@@ -621,6 +627,9 @@ function TaskFormBody({
                 key={task.id}
                 style={styles.swapRow}
                 onPress={() => onToggleTask(task.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: false }}
+                accessibilityLabel={task.title}
               >
                 <View
                   style={[styles.swapCheckbox, { borderColor: theme.border }]}

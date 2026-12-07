@@ -16,10 +16,12 @@ import { QUADRANTS } from '@/constants/quadrants';
 import { MANAGE_SUBSCRIPTIONS_URL } from '@/constants/store';
 import { PRO_THEMES, Spacing, type ThemeMode } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { useBirthdaysContext } from '@/context/birthdays-context';
 import { useEscalationSettings } from '@/context/escalation-context';
 import { useNotificationsSettings } from '@/context/notifications-context';
 import { useLocale } from '@/context/locale-context';
 import { ALL_FEATURES_FREE, usePro } from '@/context/pro-context';
+import { useTasksContext } from '@/context/tasks-context';
 import { useThemeMode } from '@/context/theme-mode-context';
 import { useTheme } from '@/hooks/use-theme';
 import { LOCALES } from '@/i18n/translations';
@@ -43,6 +45,8 @@ const ESCALATION_MOVES = [
 export default function SettingsScreen() {
   const router = useRouter();
   const { user, logout, deleteAccount, isLocal } = useAuth();
+  const { pendingWrites: taskWrites } = useTasksContext();
+  const { pendingWrites: birthdayWrites } = useBirthdaysContext();
   const { t, locale, setLocale } = useLocale();
   const { mode, setMode } = useThemeMode();
   const { isPro, openPaywall } = usePro();
@@ -71,7 +75,10 @@ export default function SettingsScreen() {
   const notify = (message: string) => Alert.alert(message);
 
   const handleLogout = () => {
-    Alert.alert(t('settings.logoutTitle'), t('settings.logoutMessage'), [
+    // Changes made offline that the server hasn't confirmed are dropped on sign-out: say so.
+    const unsent = taskWrites + birthdayWrites;
+    const message = unsent > 0 ? `${t('settings.logoutMessage')}\n\n${t('settings.logoutPending')}` : t('settings.logoutMessage');
+    Alert.alert(t('settings.logoutTitle'), message, [
       { text: t('completed.cancel'), style: 'cancel' },
       {
         text: t('settings.logout'),

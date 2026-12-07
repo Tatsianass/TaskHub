@@ -131,6 +131,15 @@ export function useTasks() {
     [tasks, mutate],
   );
 
+  /** Puts a just-deleted task back exactly as it was (same id), for the "Undo" after a delete. */
+  const restoreTask = useCallback(
+    (task: Task) => {
+      if (tasks.some((item) => item.id === task.id)) return;
+      insertTask(task);
+    },
+    [tasks, insertTask],
+  );
+
   /**
    * Checks a task off or reopens it. Completing a repeating task also creates its next occurrence;
    * reopening it again (undo) removes that occurrence, unless it has been completed since.
@@ -175,5 +184,5 @@ export function useTasks() {
     for (const task of tasks) if (task.done) deleteTask(task.id);
   }, [tasks, deleteTask]);
 
-  return { tasks, isLoaded, addTask, updateTask, toggleTask, rescheduleTask, deleteTask, clearCompleted, error, pendingWrites, clearError, refresh };
+  return { tasks, isLoaded, addTask, updateTask, toggleTask, rescheduleTask, deleteTask, restoreTask, clearCompleted, error, pendingWrites, clearError, refresh };
 }

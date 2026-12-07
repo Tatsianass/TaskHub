@@ -110,9 +110,12 @@ export default function SubscriptionScreen() {
             <PlansPanel />
 
             {isPro && (
-              <Pressable onPress={() => Linking.openURL(MANAGE_SUBSCRIPTIONS_URL)} hitSlop={8} accessibilityRole="link">
-                <ThemedText type="small" themeColor="primary" style={styles.manage}>
-                  {t('pro.manage')}
+              <Pressable
+                onPress={() => Linking.openURL(MANAGE_SUBSCRIPTIONS_URL)}
+                accessibilityRole="button"
+                style={[styles.cancel, { borderColor: theme.glassBorder }]}>
+                <ThemedText type="smallBold" themeColor="primary">
+                  {t('pro.cancel')}
                 </ThemedText>
               </Pressable>
             )}
@@ -140,5 +143,5 @@ const styles = StyleSheet.create({
   cell: { width: 76, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
   proCell: { alignSelf: 'stretch' },
   cellText: { textAlign: 'center' },
-  manage: { textAlign: 'center' },
+  cancel: { alignItems: 'center', paddingVertical: Spacing.three, borderWidth: StyleSheet.hairlineWidth, borderRadius: Spacing.three },
 });

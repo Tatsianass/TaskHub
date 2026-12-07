@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
@@ -11,6 +11,7 @@ import { GlassPanel } from '@/components/glass-panel';
 import { MonthGrid, type DayMarks } from '@/components/month-grid';
 import { TaskFormModal } from '@/components/task-form-modal';
 import { TaskRow } from '@/components/task-row';
+import { UndoToast } from '@/components/undo-toast';
 import { ThemedText } from '@/components/themed-text';
 import { QUADRANTS } from '@/constants/quadrants';
 import { Spacing } from '@/constants/theme';
@@ -43,7 +44,7 @@ export default function CalendarScreen() {
   const { user } = useAuth();
   const { t, locale } = useLocale();
   const theme = useTheme();
-  const { tasks, isLoaded, addTask, updateTask, toggleTask, deleteTask, error, pendingWrites, clearError, refresh } =
+  const { tasks, isLoaded, addTask, updateTask, toggleTask, deleteTask, restoreTask, error, pendingWrites, clearError, refresh } =
     useTasksContext();
   const { birthdays, refresh: refreshBirthdays } = useBirthdaysContext();
   const { escalationDays } = useEscalationSettings();
@@ -57,6 +58,9 @@ export default function CalendarScreen() {
   });
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  // The task just deleted, kept so it can be put back until the toast times out.
+  const [justDeleted, setJustDeleted] = useState<Task | null>(null);
+  const dismissDeletedToast = useCallback(() => setJustDeleted(null), []);
 
   // English calendars start on Sunday; every other supported language starts on Monday.
   const weekStartsOn = locale === 'en' ? 0 : 1;
@@ -154,7 +158,10 @@ export default function CalendarScreen() {
   };
 
   const handleDelete = () => {
-    if (editingTask) deleteTask(editingTask.id);
+    if (editingTask) {
+      deleteTask(editingTask.id);
+      setJustDeleted(editingTask);
+    }
     setIsModalOpen(false);
   };
 
@@ -169,6 +176,8 @@ export default function CalendarScreen() {
             <Pressable
               onPress={openCreateModal}
               hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.addTask')}
               style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
               <PlusIcon color={theme.text} />
             </Pressable>
@@ -293,6 +302,18 @@ export default function CalendarScreen() {
               </Pressable>
             </ScrollView>
           </GlassPanel>
+
+          {justDeleted && (
+            <UndoToast
+              message={t('tasks.deleted')}
+              actionLabel={t('completed.undo')}
+              onAction={() => {
+                restoreTask(justDeleted);
+                dismissDeletedToast();
+              }}
+              onDismiss={dismissDeletedToast}
+            />
+          )}
         </View>
       </SafeAreaView>
 
