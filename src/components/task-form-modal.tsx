@@ -17,7 +17,10 @@ import { RemindersSection } from "@/components/reminders-section";
 import { TextField } from "@/components/text-field";
 import { ThemedText } from "@/components/themed-text";
 import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from "@/constants/limits";
-import { MAX_ACTIVE_TASKS_PER_QUADRANT } from "@/constants/quadrants";
+import {
+  MAX_ACTIVE_TASKS_PER_QUADRANT,
+  QUADRANTS,
+} from "@/constants/quadrants";
 import { TAGS } from "@/constants/tags";
 import { Spacing } from "@/constants/theme";
 import { useEscalationSettings } from "@/context/escalation-context";
@@ -83,10 +86,10 @@ function inferWhenOption(dueDate: string | null): WhenOption {
 
 const WHEN_OPTIONS: { id: Exclude<WhenOption, "custom">; labelKey: string }[] =
   [
+    { id: "none", labelKey: "calendar.noDate" },
     { id: "today", labelKey: "taskForm.when.today" },
     { id: "tomorrow", labelKey: "taskForm.when.tomorrow" },
     { id: "week", labelKey: "taskForm.when.week" },
-    { id: "none", labelKey: "calendar.noDate" },
   ];
 
 /**
@@ -157,6 +160,7 @@ export function TaskFormModal(props: Props) {
 function TaskFormBody({
   visible,
   initialTask,
+  defaultQuadrantId,
   defaultDueDate,
   autoListen = false,
   tasks,
@@ -178,11 +182,16 @@ function TaskFormBody({
   const [chosenDate, setChosenDate] = useState<string | null>(
     initialTask
       ? initialTask.dueDate
-      : (defaultDueDate ?? dateForWhen("today")),
+      : defaultDueDate !== undefined
+        ? defaultDueDate
+        : // Opened from a quadrant tab: urgent tabs start on today, the others without a deadline.
+          defaultQuadrantId.startsWith("urgent")
+          ? dateForWhen("today")
+          : null,
   );
   const [dueDateManual, setDueDateManual] = useState(false);
   const [importantChoice, setImportantChoice] = useState(
-    initialTask ? isImportantQuadrant(initialTask.quadrantId) : true,
+    isImportantQuadrant(initialTask?.quadrantId ?? defaultQuadrantId),
   );
   const [importantTouched, setImportantTouched] = useState(!!initialTask);
   const [tag, setTag] = useState<TagId | null>(initialTask?.tag ?? null);
@@ -269,6 +278,7 @@ function TaskFormBody({
   const whenOption = inferWhenOption(dueDate);
   const urgent = isUrgentDate(dueDate);
   const quadrantId = computeQuadrant(isImportant, urgent);
+  const destination = QUADRANTS.find((q) => q.id === quadrantId) ?? QUADRANTS[0];
 
   const activeTasksInQuadrant = tasks.filter(
     (task) =>
@@ -392,11 +402,100 @@ function TaskFormBody({
             {t(voice.error === "denied" ? "voice.denied" : "voice.error")}
           </ThemedText>
         )}
-        {!expanded && !!dateHint && (
+
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.sectionLabel}
+        >
+          {t("taskForm.whenLabel")}
+        </ThemedText>
+        <View style={styles.pillRow}>
+          {WHEN_OPTIONS.map((option) => (
+            <OptionPill
+              key={option.id}
+              label={t(option.labelKey)}
+              active={whenOption === option.id}
+              onPress={() => pickDate(dateForWhen(option.id))}
+              style={styles.pill}
+            />
+          ))}
+          <CustomDatePill
+            active={whenOption === "custom"}
+            label={customDateLabel}
+            icon="📅"
+            value={whenOption === "custom" ? dueDate : null}
+            onChange={pickDate}
+          />
+        </View>
+        {!!dateHint && (
           <ThemedText type="small" themeColor="primary" style={styles.hint}>
             {dateHint}
           </ThemedText>
         )}
+
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={styles.sectionLabel}
+        >
+          {t("taskForm.importanceLabel")}
+        </ThemedText>
+        <View
+          style={[
+            styles.segmented,
+            {
+              borderColor: theme.glassBorder,
+              backgroundColor: theme.glassBg,
+            },
+          ]}
+        >
+          {[
+            { important: false, labelKey: "taskForm.importanceLow" },
+            { important: true, labelKey: "taskForm.importanceHigh" },
+          ].map(({ important, labelKey }) => {
+            const selected = isImportant === important;
+            return (
+              <Pressable
+                key={labelKey}
+                style={styles.segmentWrapper}
+                onPress={() => pickImportance(important)}
+              >
+                <View
+                  style={[
+                    styles.segment,
+                    selected && {
+                      backgroundColor: theme.backgroundSelected,
+                    },
+                  ]}
+                >
+                  <ThemedText
+                    type="smallBold"
+                    themeColor={selected ? "text" : "textSecondary"}
+                  >
+                    {t(labelKey)}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View
+          testID="task-form-destination"
+          style={[
+            styles.destination,
+            {
+              backgroundColor: hexToRgba(destination.color, 0.22),
+              borderColor: theme.glassBorder,
+            },
+          ]}
+        >
+          <ThemedText type="small">{destination.icon}</ThemedText>
+          <ThemedText type="small">
+            {t("taskForm.destination", { quadrant: t(destination.titleKey) })}
+          </ThemedText>
+        </View>
 
         <Pressable
           onPress={toggleExpanded}
@@ -422,37 +521,6 @@ function TaskFormBody({
               onChangeText={setDescription}
               maxLength={MAX_DESCRIPTION_LENGTH}
             />
-
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.sectionLabel}
-            >
-              {t("taskForm.whenLabel")}
-            </ThemedText>
-            <View style={styles.pillRow}>
-              {WHEN_OPTIONS.map((option) => (
-                <OptionPill
-                  key={option.id}
-                  label={t(option.labelKey)}
-                  active={whenOption === option.id}
-                  onPress={() => pickDate(dateForWhen(option.id))}
-                  style={styles.pill}
-                />
-              ))}
-              <CustomDatePill
-                active={whenOption === "custom"}
-                label={customDateLabel}
-                icon="📅"
-                value={whenOption === "custom" ? dueDate : null}
-                onChange={pickDate}
-              />
-            </View>
-            {!!dateHint && (
-              <ThemedText type="small" themeColor="primary" style={styles.hint}>
-                {dateHint}
-              </ThemedText>
-            )}
 
             <ThemedText
               type="small"
@@ -486,60 +554,6 @@ function TaskFormBody({
                 {t("taskForm.repeatNeedsDate")}
               </ThemedText>
             )}
-
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.sectionLabel}
-            >
-              {t("taskForm.importanceLabel")}
-            </ThemedText>
-            <View
-              style={[
-                styles.segmented,
-                {
-                  borderColor: theme.glassBorder,
-                  backgroundColor: theme.glassBg,
-                },
-              ]}
-            >
-              {[
-                { important: false, labelKey: "taskForm.importanceLow" },
-                { important: true, labelKey: "taskForm.importanceHigh" },
-              ].map(({ important, labelKey }) => {
-                const selected = isImportant === important;
-                return (
-                  <Pressable
-                    key={labelKey}
-                    style={styles.segmentWrapper}
-                    onPress={() => pickImportance(important)}
-                  >
-                    <View
-                      style={[
-                        styles.segment,
-                        selected && {
-                          backgroundColor: theme.backgroundSelected,
-                        },
-                      ]}
-                    >
-                      <ThemedText
-                        type="smallBold"
-                        themeColor={selected ? "text" : "textSecondary"}
-                      >
-                        {t(labelKey)}
-                      </ThemedText>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <ThemedText
-              type="small"
-              themeColor="textSecondary"
-              style={styles.hint}
-            >
-              {t("taskForm.importanceHint")}
-            </ThemedText>
 
             <ThemedText
               type="small"
@@ -689,6 +703,15 @@ const styles = StyleSheet.create({
   },
   hint: {
     marginTop: -Spacing.two,
+  },
+  destination: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   moreToggle: {
     flexDirection: "row",

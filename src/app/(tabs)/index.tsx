@@ -58,6 +58,9 @@ export default function HomeScreen() {
   const [voiceStart, setVoiceStart] = useState(false);
   // The task just checked off, offered for undo until the toast times out.
   const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+  // Set when a new task landed in a quadrant other than the one being viewed.
+  const [addedElsewhere, setAddedElsewhere] = useState<QuadrantId | null>(null);
+  const dismissAddedToast = useCallback(() => setAddedElsewhere(null), []);
   const isFocused = useIsFocused();
   const router = useRouter();
   const { add } = useLocalSearchParams<{ add?: string }>();
@@ -184,6 +187,7 @@ export default function HomeScreen() {
       updateTask(editingTask.id, draft);
     } else {
       addTask(draft);
+      setAddedElsewhere(draft.quadrantId === activeQuadrantId ? null : draft.quadrantId);
     }
     setIsModalOpen(false);
   };
@@ -352,6 +356,20 @@ export default function HomeScreen() {
             })}
           </View>
         </GestureDetector>
+
+        {addedElsewhere && !justCompletedId && (
+          <UndoToast
+            message={t('home.addedElsewhere', {
+              quadrant: t(QUADRANTS.find((q) => q.id === addedElsewhere)?.titleKey ?? ''),
+            })}
+            actionLabel={t('home.addedElsewhereGo')}
+            onAction={() => {
+              selectQuadrant(addedElsewhere);
+              dismissAddedToast();
+            }}
+            onDismiss={dismissAddedToast}
+          />
+        )}
 
         {justCompletedId && (
           <UndoToast

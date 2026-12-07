@@ -19,8 +19,8 @@ def add_task(
     page.get_by_test_id("add-task").click()
     expect(page.get_by_text(NEW_TASK, exact=True)).to_be_visible()
     page.get_by_placeholder("What needs to be done?").fill(title)
-    if when or important is not None or tag:
-        # New tasks show only the title; date, importance and tag unfold under "More".
+    if tag:
+        # Date and importance are always visible; the tag unfolds under "More".
         page.get_by_test_id("task-form-more").click()
     if when:
         page.get_by_text(when, exact=True).click()
