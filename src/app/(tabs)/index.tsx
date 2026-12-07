@@ -24,6 +24,7 @@ import { usePro } from '@/context/pro-context';
 import { useTasksContext } from '@/context/tasks-context';
 import { useToday } from '@/context/today-context';
 import { useEscalationSeen } from '@/hooks/use-escalation-seen';
+import { useLayout } from '@/hooks/use-layout';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useTheme } from '@/hooks/use-theme';
 import { hexToRgba } from '@/utils/colors';
@@ -46,6 +47,7 @@ export default function HomeScreen() {
   const { t } = useLocale();
   const { isPro, openPaywall } = usePro();
   const theme = useTheme();
+  const { showMatrix, columnMaxWidth } = useLayout();
   const { tasks, isLoaded, addTask, updateTask, toggleTask, rescheduleTask, deleteTask, restoreTask, error, pendingWrites, clearError, refresh } = useTasksContext();
   const { escalationDays } = useEscalationSettings();
   const today = useToday();
@@ -154,6 +156,7 @@ export default function HomeScreen() {
   const justSwiped = () => currentTime() - swipedAt.value < 400;
 
   const swipeGesture = Gesture.Pan()
+    .enabled(!showMatrix)
     .activeOffsetX([-20, 20])
     .failOffsetY([-15, 15])
     .onStart(() => {
@@ -206,10 +209,48 @@ export default function HomeScreen() {
     setIsModalOpen(false);
   };
 
+  const renderList = (quadrant: (typeof QUADRANTS)[number]) => {
+    const quadrantTasks = tasksFor(quadrant.id);
+    return (
+      <GlassPanel style={styles.listPanel} contentStyle={styles.listContent}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text} />}>
+          {quadrantTasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              accentColor={quadrant.color}
+              escalated={isEscalated(task, escalationDays, today)}
+              isNew={arrivals?.quadrantId === quadrant.id && arrivals.ids.includes(task.id)}
+              onToggle={() => !justSwiped() && handleToggle(task)}
+              onPress={() => !justSwiped() && openEditModal(task)}
+            />
+          ))}
+          {/* Tapping the free space below the tasks adds one to this quadrant. */}
+          <Pressable
+            style={styles.addArea}
+            onPress={() => {
+              if (justSwiped()) return;
+              selectQuadrant(quadrant.id);
+              openCreateModal();
+            }}>
+            {quadrantTasks.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
+                {t('quadrantScreen.empty')}
+              </ThemedText>
+            )}
+          </Pressable>
+        </ScrollView>
+      </GlassPanel>
+    );
+  };
+
   return (
     <>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
+      <View style={[styles.content, { maxWidth: columnMaxWidth }]}>
         <View style={styles.header}>
           <Pressable
             onPress={() => router.push('/completed')}
@@ -232,15 +273,27 @@ export default function HomeScreen() {
               {t('home.subtitle')}
             </ThemedText>
           </View>
-          <Pressable
-            onPress={openCreateModal}
-            hitSlop={10}
-            testID="add-task"
-            accessibilityRole="button"
-            accessibilityLabel={t('a11y.addTask')}
-            style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
-            <PlusIcon color={theme.text} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            {showMatrix && (
+              <Pressable
+                onPress={openVoiceCreateModal}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={t('voice.start')}
+                style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
+                <MicIcon color={theme.primary} size={18} />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={openCreateModal}
+              hitSlop={10}
+              testID="add-task"
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.addTask')}
+              style={[styles.iconButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
+              <PlusIcon color={theme.text} />
+            </Pressable>
+          </View>
         </View>
 
         <ErrorBanner code={error ?? (pendingWrites > 0 ? 'QUEUED_OFFLINE' : null)} info={!error} onDismiss={clearError} />
@@ -274,6 +327,7 @@ export default function HomeScreen() {
           ))}
         </View>
 
+        {!showMatrix && (
         <GlassPanel style={styles.tabs} contentStyle={styles.tabsContent}>
           {QUADRANTS.map((quadrant) => {
             const isActive = quadrant.id === activeQuadrantId;
@@ -312,13 +366,47 @@ export default function HomeScreen() {
             );
           })}
         </GlassPanel>
+        )}
 
         <GestureDetector gesture={swipeGesture}>
           {/* All four quadrants are stacked and cross-fade like the bottom tabs; each keeps its own scroll position. */}
           <View style={styles.page}>
-            {QUADRANTS.map((quadrant) => {
-              const quadrantTasks = tasksFor(quadrant.id);
-              return (
+            {showMatrix ? (
+              <View style={styles.matrix}>
+                {[QUADRANTS.slice(0, 2), QUADRANTS.slice(2, 4)].map((row, rowIndex) => (
+                  <View key={rowIndex} style={styles.matrixRow}>
+                    {row.map((quadrant) => (
+                      <View key={quadrant.id} style={styles.matrixCell}>
+                        <View style={styles.sectionHeader}>
+                          <View style={styles.matrixTitle}>
+                            <View style={[styles.dot, { backgroundColor: quadrant.color }]} />
+                            <ThemedText type="smallBold" numberOfLines={1} style={styles.matrixTitleText}>
+                              {quadrant.icon} {t(quadrant.titleKey)}
+                            </ThemedText>
+                            <ThemedText type="small" themeColor="textSecondary">
+                              {tasksFor(quadrant.id).length}
+                            </ThemedText>
+                          </View>
+                          <Pressable
+                            onPress={() => {
+                              selectQuadrant(quadrant.id);
+                              openCreateModal();
+                            }}
+                            hitSlop={10}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${t('a11y.addTask')}: ${t(quadrant.titleKey)}`}
+                            style={[styles.micButton, { borderColor: theme.glassBorder, backgroundColor: theme.glassBg }]}>
+                            <PlusIcon color={theme.text} size={16} />
+                          </Pressable>
+                        </View>
+                        {isLoaded && renderList(quadrant)}
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            ) : (
+              QUADRANTS.map((quadrant) => (
                 <CrossFade key={quadrant.id} active={quadrant.id === activeQuadrantId}>
                   <View style={styles.sectionHeader}>
                     <ThemedText type="smallBold">{t(quadrant.titleKey)}</ThemedText>
@@ -331,40 +419,10 @@ export default function HomeScreen() {
                       <MicIcon color={theme.primary} size={18} />
                     </Pressable>
                   </View>
-
-                  {isLoaded && (
-                    <GlassPanel style={styles.listPanel} contentStyle={styles.listContent}>
-                      <ScrollView
-                        showsVerticalScrollIndicator={false}
-                        contentContainerStyle={styles.scrollContent}
-                        refreshControl={
-                          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text} />
-                        }>
-                        {quadrantTasks.map((task) => (
-                          <TaskRow
-                            key={task.id}
-                            task={task}
-                            accentColor={quadrant.color}
-                            escalated={isEscalated(task, escalationDays, today)}
-                            isNew={arrivals?.quadrantId === quadrant.id && arrivals.ids.includes(task.id)}
-                            onToggle={() => !justSwiped() && handleToggle(task)}
-                            onPress={() => !justSwiped() && openEditModal(task)}
-                          />
-                        ))}
-                        {/* Tapping the free space below the tasks adds one to the active quadrant. */}
-                        <Pressable style={styles.addArea} onPress={() => !justSwiped() && openCreateModal()}>
-                          {quadrantTasks.length === 0 && (
-                            <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-                              {t('quadrantScreen.empty')}
-                            </ThemedText>
-                          )}
-                        </Pressable>
-                      </ScrollView>
-                    </GlassPanel>
-                  )}
+                  {isLoaded && renderList(quadrant)}
                 </CrossFade>
-              );
-            })}
+              ))
+            )}
           </View>
         </GestureDetector>
 
@@ -452,8 +510,41 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    width: '100%',
+    alignSelf: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  matrix: {
+    flex: 1,
+    gap: Spacing.three,
+  },
+  matrixRow: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: Spacing.three,
+  },
+  matrixCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  matrixTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  matrixTitleText: {
+    flexShrink: 1,
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   header: {
     flexDirection: 'row',

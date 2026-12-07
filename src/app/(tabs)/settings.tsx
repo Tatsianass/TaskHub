@@ -14,7 +14,7 @@ import { TimePickerSheet } from '@/components/time-picker-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { QUADRANTS } from '@/constants/quadrants';
 import { MANAGE_SUBSCRIPTIONS_URL } from '@/constants/store';
-import { PRO_THEMES, Spacing, type ThemeMode } from '@/constants/theme';
+import { MaxContentWidth, PRO_THEMES, Spacing, type ThemeMode } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useBirthdaysContext } from '@/context/birthdays-context';
 import { useEscalationSettings } from '@/context/escalation-context';
@@ -361,6 +361,9 @@ const styles = StyleSheet.create({
   },
   inner: {
     flex: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
   },

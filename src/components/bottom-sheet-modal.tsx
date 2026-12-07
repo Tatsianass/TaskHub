@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
+import { useLayout } from "@/hooks/use-layout";
 
 type Props = {
   visible: boolean;
@@ -41,6 +42,8 @@ export function BottomSheetModal({
   const [translateY] = useState(() => new Animated.Value(0));
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Tablet / desktop windows: a centered dialog instead of a full-width bottom sheet.
+  const { isRegular } = useLayout();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   // On iOS the keyboard height is applied manually so the sheet can be capped to the space
   // above the keyboard; otherwise a tall form slides up under the status bar.
@@ -102,6 +105,7 @@ export function BottomSheetModal({
       <KeyboardAvoidingView
         style={[
           styles.backdrop,
+          isRegular && styles.backdropCentered,
           Platform.OS === "ios" && { paddingBottom: keyboardHeight },
         ]}
         behavior={undefined}
@@ -110,10 +114,11 @@ export function BottomSheetModal({
         <Animated.View
           style={[
             sheetMaxHeight ? { maxHeight: sheetMaxHeight } : null,
+            isRegular && styles.dialogWrapper,
             { transform: [{ translateY }] },
           ]}
         >
-          <ThemedView style={styles.sheet}>
+          <ThemedView style={[styles.sheet, isRegular && styles.dialog]}>
             <View {...panResponder.panHandlers}>{header}</View>
             {children}
           </ThemedView>
@@ -128,6 +133,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
     backgroundColor: "rgba(20,22,28,0.25)",
+  },
+  backdropCentered: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.four,
+  },
+  dialogWrapper: {
+    width: "100%",
+    maxWidth: 560,
+  },
+  dialog: {
+    borderRadius: Spacing.four,
+    overflow: "hidden",
   },
   sheet: {
     flexShrink: 1,

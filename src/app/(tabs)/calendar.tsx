@@ -14,7 +14,7 @@ import { TaskRow } from '@/components/task-row';
 import { UndoToast } from '@/components/undo-toast';
 import { ThemedText } from '@/components/themed-text';
 import { QUADRANTS } from '@/constants/quadrants';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useBirthdaysContext } from '@/context/birthdays-context';
 import { useEscalationSettings } from '@/context/escalation-context';
@@ -338,6 +338,9 @@ const styles = StyleSheet.create({
   },
   inner: {
     flex: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
   },

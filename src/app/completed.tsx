@@ -10,7 +10,7 @@ import { RestoreIcon, TrashIcon } from '@/components/header-icons';
 import { ThemedText } from '@/components/themed-text';
 import { UndoToast } from '@/components/undo-toast';
 import { QUADRANTS } from '@/constants/quadrants';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useLocale } from '@/context/locale-context';
 import { useTasksContext } from '@/context/tasks-context';
@@ -277,7 +277,7 @@ function CompletedRow({ task, subtitle, first, onRestore, onDelete }: RowProps) 
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
+  content: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 34, lineHeight: 38 },

@@ -7,7 +7,7 @@ import { GlassPanel } from '@/components/glass-panel';
 import { PlansPanel } from '@/components/plans-panel';
 import { ThemedText } from '@/components/themed-text';
 import { MANAGE_SUBSCRIPTIONS_URL } from '@/constants/store';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useLocale } from '@/context/locale-context';
 import { usePro } from '@/context/pro-context';
@@ -128,7 +128,7 @@ export default function SubscriptionScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
+  content: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 34, lineHeight: 38 },

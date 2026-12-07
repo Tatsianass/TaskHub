@@ -8,6 +8,7 @@
     "scheme": "todomobile",
     "userInterfaceStyle": "dark",
     "ios": {
+      "supportsTablet": true,
       "icon": {
         "light": "./assets/images/icon.png",
         "dark": "./assets/images/ios-icon-dark.png",
@@ -17,6 +18,12 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
         "NSPhotoLibraryUsageDescription": "TaskHub не использует вашу фотогалерею. Доступ нужен только системным компонентам для отображения изображений."
       }
     },
