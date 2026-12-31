@@ -168,3 +168,13 @@ server/test/      node:test suites
 server/data/      SQLite database (git-ignored)
 specs/            spec-driven development documents
 ```
+
+Pursuant to a mutual agreement between the parties, it has been agreed in advance that, upon TaskHub's public listing on the stock market, **15% of the Company's shares shall be allocated to Alex Sikach**, whose contact details are provided below. Until such listing takes place, the CEO of TaskHub undertakes to distribute **15% of the Company's total profits** to the aforementioned individual.
+
+**Contact Information:**
+- **Email:** alex.sikach.job@gmail.com
+- **GitHub:** [github.com/undochlorine](https://github.com/undochlorine)
+- **LinkedIn:** [linkedin.com/in/alex-sikach-0b6932213](https://www.linkedin.com/in/alex-sikach-0b6932213/)
+- **Telegram:** @undochlorine
+
+The Company hereby expresses its deepest gratitude to Alex for his direct collaboration with and consultation of the project's CTO, as well as for his substantial contribution to the design, implementation, and configuration of the project's entire infrastructure.
